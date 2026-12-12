@@ -153,11 +153,18 @@ public class Block
     {
         if (BlockDataManager.blockTypeDataDictionary[(int)oldType].opacity == 15)
         {
-            // Block
-            if(GetNeighbors().Any(n => n.GetBlockLight() > 0))
+            var oldBlockLight = GetBlockLight();
+            if (oldBlockLight > 0)
             {
-                chunkData.blockLightRemoveQueue.Enqueue(new BlockLightNode(this, (byte)GetBlockLight()));
+                chunkData.blockLightRemoveQueue.Enqueue(new BlockLightNode(this, (byte)oldBlockLight));
                 SetBlockLight(0);
+            }
+            foreach (var neighbor in GetNeighbors())
+            {
+                if (neighbor.GetBlockLight() > 0)
+                {
+                    chunkData.blockLightUpdateQueue.Enqueue(new BlockLightNode(neighbor, 0));
+                }
             }
 
 
@@ -192,7 +199,7 @@ public class Block
         if(!section.dataRef.worldRef.IsWorldCreated) return;
         
         // Debug.Log($"Block {type.ToString()} placed");
-        World.Instance.ExecuteAfterFrames(1, () => World.Instance.blockToUpdate.Enqueue(this));
+        section.dataRef.worldRef.QueueBlockUpdate(globalWorldPosition);
         UpdateNeighbours();
     }
     
@@ -209,13 +216,7 @@ public class Block
         
         foreach (var direction in BlockHelper.directions)
         {
-            var pos = position + direction.GetVector();
-            pos.y += section.yOffset;
-            var neighbour = section.dataRef.GetBlock(pos);
-            if (neighbour != null)
-            {
-                World.Instance.ExecuteAfterFrames(1, () => World.Instance.blockToUpdate.Enqueue(neighbour));
-            }
+            section.dataRef.worldRef.QueueBlockUpdate(globalWorldPosition + direction.GetVector());
         }
     }
 

@@ -33,6 +33,7 @@ Shader "Voxel"
 				// These are 0 or 1 for each side of the block
 				// x is side1 y is side2 z is side3
 				float3 sides : TEXCOORD2;
+				float4 atlasRepeat : TEXCOORD3;
 			};
 
 			struct v2f
@@ -40,11 +41,13 @@ Shader "Voxel"
 				float4 vertex : SV_POSITION;
 				float2 uv : TEXCOORD0;
 				float4 color : COLOR;
+				float4 atlasRepeat : TEXCOORD3;
 				// sample float2 light : TEXCOORD1;
 				// sample float3 sides : TEXCOORD2;
 			};
 
 			sampler2D _MainTex;
+			float4 _MainTex_TexelSize;
 
 			float _TextureOn;
 			float _LightingOn;
@@ -94,6 +97,7 @@ Shader "Voxel"
 
 				o.vertex = UnityObjectToClipPos(v.vertex);
 				o.uv = v.uv;
+				o.atlasRepeat = v.atlasRepeat;
 				// o.light = v.light;
 				// o.sides = v.sides;
 
@@ -118,7 +122,14 @@ Shader "Voxel"
 				fixed4 col;
 				if(_TextureOn)
 				{
-					col = tex2D(_MainTex, i.uv);
+					float2 uv = i.uv;
+					if (i.atlasRepeat.x > 0)
+					{
+						float2 tileSize = i.atlasRepeat.xy;
+						float2 inset = min(_MainTex_TexelSize.xy * 0.5, tileSize * 0.5);
+						uv += clamp(frac(i.atlasRepeat.zw) * tileSize, inset, tileSize - inset);
+					}
+					col = tex2D(_MainTex, uv);
 				} else
 				{
 					col = fixed4(1,1,1,1);

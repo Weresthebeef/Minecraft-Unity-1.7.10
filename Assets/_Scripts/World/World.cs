@@ -150,21 +150,6 @@ public partial class World : MonoBehaviour
         return data;
     }
     
-    private Task<ConcurrentDictionary<ChunkRenderer, MeshData>> UpdateMeshDataAsync(List<ChunkRenderer> dataToRender)
-    {
-        return Task.Run(() =>
-        {
-            var dict = new ConcurrentDictionary<ChunkRenderer, MeshData>();
-            Parallel.ForEach(dataToRender, chunkRenderer =>
-            {
-                chunkRenderer.ModifiedByPlayer = true;
-                var data = chunkRenderer.ChunkData.GetMeshData();
-                dict.TryAdd(chunkRenderer, data);
-            });
-            return dict;
-        });
-    }
-
     // public void UpdateChunk(Vector3Int chunkPos)
     // {
     //     UpdateChunks(new [] {chunkPos});
@@ -211,54 +196,46 @@ public partial class World : MonoBehaviour
 
     public void SetBlocks(IEnumerable<Vector3Int> blockPoss, BlockType blockType)
     {
-        var chunkPos = WorldDataHelper.GetChunkPosition(this, blockPoss.First());
-        var chunk = WorldDataHelper.GetChunk(this, chunkPos);
-        SetBlocks(chunk, blockPoss, blockType);
-    }
-
-    public async void SetBlocks(ChunkRenderer chunk, IEnumerable<Vector3Int> blockPoss, BlockType blockType)
-    {
-        var neightBourUpdates = new List<ChunkRenderer>();
-        
-        foreach (var pos in blockPoss)
+        foreach (var position in blockPoss)
         {
-            // if (blockType == BlockType.Air)
-            // {
-            //     WorldDataHelper.SetBlock(chunk.ChunkData.worldRef, pos, Blocks.AIR);
-            // }
-            // else
-            // {
-                WorldDataHelper.SetBlock(chunk.ChunkData.worldRef, pos, blockType);
-            // }
-            
-            if (chunk.ChunkData.IsOnEdge(pos))
-            {
-                List<ChunkData> neighbourChunkData = chunk.ChunkData.GetNeighbourChunk(pos);
-                foreach (var neighChunkData in neighbourChunkData)
-                {
-                    if(neighChunkData == null) continue;
-                    
-                    ChunkRenderer neighbourChunk = WorldDataHelper.GetChunk(neighChunkData.worldRef, neighChunkData.worldPos);
-                    if(neighbourChunk != null)
-                    {
-                        neightBourUpdates.Add(neighbourChunk);
-                    }
-                }
-            }
-        }
-        neightBourUpdates.Add(chunk);
-
-        var meshData = await UpdateMeshDataAsync(neightBourUpdates);
-        
-        foreach (var chunkRenderer in neightBourUpdates)
-        {
-            chunkRenderer.UpdateChunk(meshData[chunkRenderer]);
+            SetBlock(position, blockType);
         }
     }
 
     public void SetBlock(ChunkRenderer chunk, Vector3Int blockPos, BlockType blockType)
     {
-        SetBlocks(chunk, new[] {blockPos}, blockType);
+        if (chunk == null || blockPos.y < 0 || blockPos.y >= worldHeight) return;
+
+        var playSound = IsWorldCreated;
+        BlockType oldType;
+        lock (chunkUpdateThreadLock)
+        {
+            var data = chunk.ChunkData;
+            oldType = GetBlock(blockPos).type;
+            if (oldType == blockType) return;
+
+            WorldDataHelper.SetBlock(this, blockPos, blockType);
+            AddChunkToUpdate(chunk);
+            if (data.IsOnEdge(blockPos))
+            {
+                foreach (var neighbor in data.GetNeighbourChunk(blockPos))
+                {
+                    AddChunkToUpdate(neighbor?.renderer);
+                }
+            }
+
+            if (IsWorldCreated)
+            {
+                QueueBlockUpdate(blockPos);
+                GetBlock(blockPos).UpdateNeighbours();
+            }
+        }
+        if (playSound && Application.isPlaying && (!NetworkServer.active || NetworkClient.active))
+        {
+            var breaking = blockType == BlockType.Air;
+            BlockAudio.Play(breaking ? BlockAudio.Action.Break : BlockAudio.Action.Place,
+                breaking ? oldType : blockType, (Vector3)blockPos + Vector3.one * 0.5f);
+        }
     }
     
     public Vector3Int GetBlockPos(RaycastHit hit)
@@ -325,7 +302,9 @@ public partial class World : MonoBehaviour
         worldRenderer.chunkPool?.Clear();
         isSaving = false;
         
-        chunksToUpdate?.Clear();
+        lock (chunkUpdateThreadLock) chunksToUpdate.Clear();
+        pendingBlockUpdates.Clear();
+        blockToUpdate.Clear();
         
         MyNoise.noiseStopwatch.Reset();
         MyNoise.noise3DStopwatch.Reset();
@@ -338,7 +317,6 @@ public partial class World : MonoBehaviour
 
     public void OnDisable()
     {
-        updateThread?.Abort();
         taskTokenSource.Cancel();
         disabled = true;
     }

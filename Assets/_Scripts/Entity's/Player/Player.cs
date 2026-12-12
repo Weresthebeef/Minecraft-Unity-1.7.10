@@ -25,9 +25,35 @@ public class Player : BaseEntity
     
     private bool leftMouseDown;
     private bool rightMouseDown;
-    private const float breakDelay = 0.3f;
+    private float stepDistance;
+    private const float BreakCooldown = 0.2f;
     private const float placeDelay = 0.21f;
-    private IEnumerator breakCoroutine;
+    private bool miningHeld;
+    private BlockType miningTool;
+    private Block miningTarget;
+    private Vector3Int miningPosition;
+    private float miningStartedAt;
+    private float miningProgress;
+    private float nextMiningTime;
+    private static readonly Vector2[] MiningCrackPoints =
+    {
+        new(0.47f, 0.53f), new(0.36f, 0.64f),
+        new(0.47f, 0.53f), new(0.63f, 0.48f),
+        new(0.47f, 0.53f), new(0.42f, 0.37f),
+        new(0.36f, 0.64f), new(0.28f, 0.81f),
+        new(0.63f, 0.48f), new(0.76f, 0.57f),
+        new(0.42f, 0.37f), new(0.53f, 0.25f),
+        new(0.36f, 0.64f), new(0.18f, 0.60f),
+        new(0.63f, 0.48f), new(0.72f, 0.29f),
+        new(0.76f, 0.57f), new(0.89f, 0.54f),
+        new(0.53f, 0.25f), new(0.50f, 0.12f),
+        new(0.28f, 0.81f), new(0.36f, 0.91f),
+        new(0.72f, 0.29f), new(0.84f, 0.20f)
+    };
+    private const float MiningCrackWidth = 0.024f;
+    private Block serverMiningTarget;
+    private Vector3Int serverMiningPosition;
+    private double serverMiningReadyAt;
     private IEnumerator placeCoroutine;
     [HideInInspector]
     public bool f3KeyComboUsed;
@@ -95,6 +121,10 @@ public class Player : BaseEntity
         }
 
         GameManager.Instance.localPlayer = this;
+        if (cam.GetComponent<AudioListener>() == null)
+        {
+            cam.gameObject.AddComponent<AudioListener>();
+        }
         GameManager.Instance.playerSpawned = true;
         GameManager.Instance.StartCheckingForChunks();
         
@@ -178,49 +208,206 @@ public class Player : BaseEntity
 
     public override void FixedUpdate()
     {
+        var beforeMove = transform.position;
         base.FixedUpdate();
+
+        if (!Application.isPlaying || (networkStarted && !isLocalPlayer) || world == null) return;
+        if (!isGrounded || isFlying || inventory == null || inventory.isOpen || escapeMenuOpen)
+        {
+            stepDistance = 0f;
+            return;
+        }
+
+        var movement = transform.position - beforeMove;
+        movement.y = 0f;
+        stepDistance += movement.magnitude;
+        var stride = isCrouching ? 1.45f : isSprinting ? 1.9f : 1.6f;
+        if (stepDistance < stride) return;
+
+        stepDistance %= stride;
+        var footPosition = transform.position - Vector3.up * 0.12f;
+        var surface = world.GetBlock(footPosition);
+        if (surface != null)
+        {
+            BlockAudio.Play(BlockAudio.Action.Step, surface.type, footPosition);
+        }
     }
 
-    public bool BreakBlock()
+    private static float GetMiningDuration(BlockType type, BlockType tool)
     {
-        var targetedBlock = TargetedBlock(reach, out _);
-        if (targetedBlock != null)
+        switch (type)
         {
-            var blockPos = targetedBlock.section.dataRef.GetGlobalBlockCoords(targetedBlock.position);
-            blockPos.y += targetedBlock.section.yOffset;
-            inventory.AddItem(targetedBlock.type);
-            if (networkStarted)
-            {
-                NetworkClient.Send(new WorldServer.SetBlockMessage(blockPos,BlockType.Air));
-            }
-            else
-            {
-                world.SetBlock(blockPos, BlockType.Air);
-            }
-            return true;
+            case BlockType.Stone: return tool == BlockType.MiningPick ? 0.65f : 2.4f;
+            case BlockType.Log:
+            case BlockType.WoodenSlab: return tool == BlockType.ChoppingAxe ? 0.45f : 1.2f;
+            case BlockType.Glass:
+            case BlockType.Leaves: return 0.3f;
+            default: return 0.55f;
+        }
+    }
+
+    private void ClearMiningTarget()
+    {
+        if (miningTarget == null) return;
+
+        miningTarget = null;
+        miningProgress = 0;
+        if (networkStarted) CmdCancelMining();
+    }
+
+    private void UpdateMining()
+    {
+        if (!miningHeld || !Input.GetMouseButton(0) || inventory.isOpen || escapeMenuOpen)
+        {
+            miningHeld = false;
+            ClearMiningTarget();
+            return;
+        }
+        if (Time.unscaledTime < nextMiningTime) return;
+
+        var target = TargetedBlock(reach, out _);
+        if (target == null)
+        {
+            ClearMiningTarget();
+            return;
+        }
+
+        var position = target.section.dataRef.GetGlobalBlockCoords(target.position);
+        position.y += target.section.yOffset;
+        var selected = inventory.SelectedItem;
+        var tool = PlayerInventory.IsTool(selected) ? selected : BlockType.Nothing;
+        if (!ReferenceEquals(target, miningTarget) || position != miningPosition || tool != miningTool)
+        {
+            ClearMiningTarget();
+            miningTarget = target;
+            miningPosition = position;
+            miningTool = tool;
+            miningStartedAt = Time.unscaledTime;
+            if (networkStarted) CmdBeginMining(position, target.type, tool);
+            return;
+        }
+
+        var duration = GetMiningDuration(target.type, miningTool);
+        miningProgress = Mathf.Clamp01((Time.unscaledTime - miningStartedAt) / duration);
+        if (miningProgress < 1f) return;
+
+        if (networkStarted)
+        {
+            CmdFinishMining(position);
         }
         else
         {
-            return false;
+            var type = target.type;
+            world.SetBlock(position, BlockType.Air);
+            inventory.AddItem(type);
         }
-        
-        // if (hit.distance > reach) return;
-        // if (block.breakSound != null)
-        // {
-        //     AudioSource.PlayClipAtPoint(block.breakSound, objects.transform.position);
-        // }
-        // targetedBlock.section.dataRef.SetBlock(blockPos, null);
-        // if (block.breakParticles != null)
-        // {
-        //     var particles = Instantiate(block.breakParticles, blockPos, Quaternion.identity);
-        //     Destroy(particles, particles.main.duration);
-        // }
+        miningTarget = null;
+        miningProgress = 0;
+        nextMiningTime = Time.unscaledTime + BreakCooldown;
+    }
+
+    private Block GetReachableMiningBlock(Vector3Int position)
+    {
+        if (cam == null || world == null) return null;
+
+        var bounds = new Bounds((Vector3)position + Vector3.one * 0.5f, Vector3.one);
+        if (bounds.SqrDistance(cam.position) > reach * reach) return null;
+
+        var block = world.GetBlock(position);
+        return block != null && block.BlockData.generateCollider ? block : null;
+    }
+
+    [Command]
+    private void CmdBeginMining(Vector3Int position, BlockType type, BlockType tool)
+    {
+        var block = GetReachableMiningBlock(position);
+        serverMiningTarget = block != null && block.type == type ? block : null;
+        serverMiningPosition = position;
+        serverMiningReadyAt = Time.unscaledTimeAsDouble + GetMiningDuration(type, tool);
+    }
+
+    [Command]
+    private void CmdCancelMining()
+    {
+        serverMiningTarget = null;
+    }
+
+    [Command]
+    private void CmdFinishMining(Vector3Int position)
+    {
+        var target = serverMiningTarget;
+        serverMiningTarget = null;
+        if (target == null || position != serverMiningPosition ||
+            Time.unscaledTimeAsDouble + 0.05 < serverMiningReadyAt ||
+            !ReferenceEquals(target, GetReachableMiningBlock(position)) ||
+            WorldServer.instance == null) return;
+
+        var type = target.type;
+        WorldServer.instance.ApplyBlockChange(position, BlockType.Air);
+        TargetCollectMinedBlock(type);
+    }
+
+    [TargetRpc]
+    private void TargetCollectMinedBlock(BlockType type)
+    {
+        inventory.AddItem(type);
+    }
+
+    private void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || miningTarget == null) return;
+
+        var bar = new Rect(Screen.width * 0.5f - 32f, Screen.height * 0.5f + 18f, 64f, 5f);
+        var previousColor = GUI.color;
+        GUI.color = new Color(0.08f, 0.10f, 0.12f, 0.9f);
+        GUI.DrawTexture(bar, Texture2D.whiteTexture);
+        GUI.color = new Color(0.35f, 0.9f, 0.7f);
+        GUI.DrawTexture(new Rect(bar.x + 1f, bar.y + 1f, (bar.width - 2f) * miningProgress, 3f), Texture2D.whiteTexture);
+        GUI.color = previousColor;
+        var toolLabel = miningTool == BlockType.MiningPick ? "Mining pick" :
+            miningTool == BlockType.ChoppingAxe ? "Chopping axe" : "Hand";
+        GUI.Label(new Rect(bar.x - 4f, bar.y + 6f, 125f, 24f), toolLabel);
+    }
+
+    private void DrawMiningCracks()
+    {
+        if (miningTarget == null || miningProgress <= 0f) return;
+
+        float height = miningTarget.blockShape == BlockShapes.Slab ? 0.5f : 1f;
+        var center = (Vector3)miningPosition + new Vector3(0.5f, height * 0.5f, 0.5f);
+        var towardCamera = cam.position - center;
+        var vertical = Vector3.up * height;
+
+        DrawMiningFace(center, Vector3.right * Mathf.Sign(towardCamera.x), Vector3.forward, vertical, towardCamera.x, 0.5f);
+        DrawMiningFace(center, Vector3.up * Mathf.Sign(towardCamera.y), Vector3.right, Vector3.forward, towardCamera.y, height * 0.5f);
+        DrawMiningFace(center, Vector3.forward * Mathf.Sign(towardCamera.z), Vector3.right, vertical, towardCamera.z, 0.5f);
+    }
+
+    private void DrawMiningFace(Vector3 center, Vector3 normal, Vector3 horizontal, Vector3 vertical, float viewOffset, float halfExtent)
+    {
+        if (Mathf.Abs(viewOffset) <= halfExtent) return;
+
+        var origin = center + normal * (halfExtent + 0.002f) - (horizontal + vertical) * 0.5f;
+        float visibleSegments = miningProgress * (MiningCrackPoints.Length / 2);
+        for (var index = 0; index < MiningCrackPoints.Length && index / 2 < visibleSegments; index += 2)
+        {
+            var start = MiningCrackPoints[index];
+            var end = Vector2.Lerp(start, MiningCrackPoints[index + 1], visibleSegments - index / 2);
+            var from = origin + horizontal * start.x + vertical * start.y;
+            var to = origin + horizontal * end.x + vertical * end.y;
+            var strokeStep = Vector3.Cross(normal, to - from).normalized * (MiningCrackWidth / 6f);
+            for (var stroke = -3; stroke <= 3; stroke++)
+            {
+                var offset = strokeStep * stroke;
+                Gizmos.Line(from + offset, to + offset, Color.black);
+            }
+        }
     }
     
     public bool PlaceBlock()
     {
-        var type = inventory.slots[inventory.selectedSlotIndex].type;
-        if (type != BlockType.Nothing)
+        var type = inventory.SelectedItem;
+        if (type != BlockType.Nothing && !PlayerInventory.IsTool(type))
         {
             var targetedBlock = TargetedBlock(reach, out var blockPos);
             if (targetedBlock != null)
@@ -410,6 +597,8 @@ public class Player : BaseEntity
         
         if (!Application.isPlaying || !isLocalPlayer && networkStarted) return;
         GetPlayerInput();
+        UpdateMining();
+        DrawMiningCracks();
         var vel = new Vector3(velocity.x, 0, velocity.z);
         animator.SetFloat(Speed, (vel.magnitude/Time.fixedDeltaTime)/walkSpeed);
         if (!isFlying)
@@ -435,25 +624,6 @@ public class Player : BaseEntity
         var headRotation = objects.head.localRotation.eulerAngles;
         headRotation += new Vector3(0, -bodyYawRotation, 0);
         objects.head.localRotation = Quaternion.Euler(headRotation);
-    }
-    
-    public IEnumerator BreakLoop()
-    {
-        while (true)
-        {
-            if (!Input.GetMouseButton(0))
-            {
-                break;
-            }
-            if (BreakBlock())
-            {
-                yield return new WaitForSeconds(breakDelay);
-            }
-            else
-            {
-                yield return new WaitForSeconds(0.05f);
-            }
-        }
     }
     
     public IEnumerator PlaceLoop()
@@ -500,6 +670,7 @@ public class Player : BaseEntity
                 inventory.SetSlotBlockType(i, saveSlot.type);
                 inventory.slots[i].SetCount(saveSlot.count);
             }
+            inventory.EnsureStarterTools();
         });
     }
 
@@ -558,25 +729,18 @@ public class Player : BaseEntity
             verticalMomentum = 0;
         }
         
-        if (Input.GetMouseButtonUp(0))
-        {
-            if (breakCoroutine != null)
-            {
-                StopCoroutine(breakCoroutine);
-                breakCoroutine = null;
-            }
-        }
         if (Input.GetMouseButtonDown(0))
         {
-            RaycastHit ray;
-            if (Physics.Raycast(objects.cam.position, objects.cam.forward, out ray, reach, LayerMask.GetMask("Default")))
+            var hitPlayer = Physics.Raycast(objects.cam.position, objects.cam.forward, out var ray, reach, LayerMask.GetMask("Default"))
+                ? ray.transform.GetComponentInParent<Player>()
+                : null;
+            if (hitPlayer != null)
             {
-                ray.transform.GetComponentInParent<Player>().CmdAddForce(ray.transform.position -transform.position + Vector3.up, 12);
+                hitPlayer.CmdAddForce(ray.transform.position -transform.position + Vector3.up, 12);
             }
-            else if(breakCoroutine == null)
+            else
             {
-                breakCoroutine = BreakLoop();
-                StartCoroutine(breakCoroutine);
+                miningHeld = true;
             }
         }
 
@@ -667,6 +831,14 @@ public class Player : BaseEntity
 
     private void OnDestroy()
     {
-        GameManager.Instance.players.Remove(this);
+        var game = GameManager.Instance;
+        if (game == null) return;
+
+        game.players.Remove(this);
+        if (ReferenceEquals(game.localPlayer, this))
+        {
+            game.localPlayer = null;
+            game.playerSpawned = false;
+        }
     }
 }

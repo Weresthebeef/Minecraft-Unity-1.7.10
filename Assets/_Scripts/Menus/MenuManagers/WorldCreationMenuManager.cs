@@ -2,7 +2,6 @@
 using System.IO;
 using System.Linq;
 using Mirror;
-using Newtonsoft.Json;
 using Steamworks;
 using TMPro;
 using UnityEngine;
@@ -25,7 +24,7 @@ public class WorldCreationMenuManager : MonoBehaviour
         }
     }
     
-    public async void CreateWorld()
+    public void CreateWorld()
     {
         CheckIfNameIsUsed();
         
@@ -50,7 +49,8 @@ public class WorldCreationMenuManager : MonoBehaviour
             var lobby = lobbyNull.Value;
             lobby.SetPublic();
             lobby.SetData("name", $"{LobbyCreationMenu.lobbyName}\n<color=#808080>{SteamClient.Name} playing on {worldName}</color>");
-            lobby.SetData("seed", JsonConvert.SerializeObject(seedOffset));
+            var seed = new LobbySeed { x = seedOffset.x, y = seedOffset.y, z = seedOffset.z };
+            lobby.SetData("seed", JsonUtility.ToJson(seed));
             lobby.SetData("minecraft", "TRUE");
             NetworkManager.singleton.StartHost();
         }
@@ -59,19 +59,12 @@ public class WorldCreationMenuManager : MonoBehaviour
     private void CheckIfNameIsUsed()
     {
         var worldName = worldNameInputField.text;
+        var savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraftUnity", "saves");
+        var savesDirectory = Directory.CreateDirectory(savePath);
         var count = 1;
-        while (true)
+        while (savesDirectory.EnumerateDirectories().Any(d => d.Name == worldNameInputField.text))
         {
-            var savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraftUnity/saves/");
-            var countOfWorldsWithSameName = new DirectoryInfo(savePath).EnumerateDirectories().Count(d => d.Name == worldNameInputField.text);
-            if (countOfWorldsWithSameName != 0)
-            {
-                worldNameInputField.text = $"{worldName} ({count})";
-                count++;
-                continue; // Check if the new name is used again
-            }
-
-            break;
+            worldNameInputField.text = $"{worldName} ({count++})";
         }
     }
 

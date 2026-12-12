@@ -29,6 +29,20 @@ public class PlayerInventory : MonoBehaviour
     
     [HideInInspector]
     public int selectedSlotIndex;
+    public BlockType SelectedItem => slots[selectedSlotIndex]?.type ?? BlockType.Nothing;
+
+    public static bool IsTool(BlockType type) => type == BlockType.MiningPick || type == BlockType.ChoppingAxe;
+
+    public void EnsureStarterTools()
+    {
+        foreach (var tool in new[] { BlockType.MiningPick, BlockType.ChoppingAxe })
+        {
+            if (!Array.Exists(slots, slot => slot.type == tool && slot.count > 0))
+            {
+                AddItem(tool);
+            }
+        }
+    }
     
     private void Start()
     {
@@ -76,6 +90,7 @@ public class PlayerInventory : MonoBehaviour
         inventoryRect.gameObject.SetActive(false);
 
         AddItem(BlockType.GlowStone, 64);
+        EnsureStarterTools();
     }
 
     private void Update()
@@ -184,7 +199,7 @@ public class PlayerInventory : MonoBehaviour
             return;
         }
 
-        if (pickedUpSlot.type == slot.type)
+        if (pickedUpSlot.type == slot.type && !IsTool(slot.type))
         {
             if (pickedUpSlot.count + slot.count <= maxStackSize)
             {
@@ -285,9 +300,12 @@ public class PlayerInventory : MonoBehaviour
     
     public bool AddItem(BlockType blockType, int count = 1, bool onlyInventory = false, bool onlyHotbar = false)
     {
+        var isTool = IsTool(blockType);
+        if (isTool && count != 1) return false;
+
         for (int i = onlyInventory ? 9 : 0; i < (onlyHotbar ? 9 : slotAmount); i++)
         {
-            if (slots[i].type == blockType)
+            if (!isTool && slots[i].type == blockType)
             {
                 if(slots[i].count + count <= maxStackSize)
                 {
@@ -372,7 +390,7 @@ public class PlayerInventory : MonoBehaviour
 
     private void CreateBlockMesh(BlockType type, Transform parent)
     {
-        if (type == BlockType.Nothing) return;
+        if (type == BlockType.Nothing || IsTool(type)) return;
         
         GameObject blockItem = Instantiate(UIBlockPrefab, parent);
         blockItem.transform.localScale = Vector3.one*10;
@@ -481,6 +499,13 @@ public class PlayerInventory : MonoBehaviour
         public void SetCount(int count)
         {
             this.count = count;
+            if (count > 0 && IsTool(type))
+            {
+                var label = type == BlockType.MiningPick ? "PK" : "AX";
+                if (countText != null) countText.text = label;
+                if (hotbarCountText != null) hotbarCountText.text = label;
+                return;
+            }
             if (count > 1)
             {
                 if(countText != null)

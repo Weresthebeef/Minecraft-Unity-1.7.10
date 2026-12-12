@@ -16,6 +16,18 @@ public partial class F3MenuManger : MonoBehaviour
 
     public void Update()
     {
+        var game = GameManager.Instance;
+        var player = game != null ? game.localPlayer : null;
+        if (player == null)
+        {
+            if (fpsCoroutine != null)
+            {
+                StopCoroutine(fpsCoroutine);
+                fpsCoroutine = null;
+            }
+            return;
+        }
+
         if (!CheckForDebugControls() && Input.GetKeyUp(KeyCode.F3))
         {
             if (Input.GetKey(KeyCode.LeftShift))
@@ -27,15 +39,15 @@ public partial class F3MenuManger : MonoBehaviour
             }
             
 
-            if (!GameManager.Instance.localPlayer.f3KeyComboUsed)
+            if (!player.f3KeyComboUsed)
             {
                 f3Container.gameObject.SetActive(!f3Container.gameObject.activeSelf);
             }
 
-            GameManager.Instance.localPlayer.f3KeyComboUsed = false;
+            player.f3KeyComboUsed = false;
         }
 
-        if (GameManager.Instance.playerSpawned && f3Container.gameObject.activeSelf)
+        if (game.playerSpawned && f3Container.gameObject.activeSelf)
         {
             if (fpsCoroutine == null)
             {
@@ -43,7 +55,7 @@ public partial class F3MenuManger : MonoBehaviour
             }
             
             // Left
-            var playerPosition = GameManager.Instance.localPlayer.transform.position;
+            var playerPosition = player.transform.position;
             CreateF3Text("coords", "XYZ: " + Math.Round(playerPosition.x,3).ToString("N3").Replace(',', '.') + " / " + Math.Round(playerPosition.y,5).ToString("N5").Replace(',', '.') + " / " + Math.Round(playerPosition.z,3).ToString("N3").Replace(',', '.'));
             CreateF3Text("block", "Block: " + Mathf.FloorToInt(playerPosition.x) +" "+ Mathf.FloorToInt(playerPosition.y) +" " + Mathf.FloorToInt(playerPosition.z));
             CreateF3Text("chunk", "Chunk: " + Mathf.FloorToInt(playerPosition.x % 16) + " " + Mathf.FloorToInt(playerPosition.y % 16) + " " + Mathf.FloorToInt(playerPosition.z % 16) + " in " + Mathf.FloorToInt(playerPosition.x / 16) +" " + Mathf.FloorToInt(playerPosition.y / 16) +" "+ Mathf.FloorToInt(playerPosition.z / 16));
@@ -51,7 +63,7 @@ public partial class F3MenuManger : MonoBehaviour
             
             // Right
             // CreateF3Text("fps", "FPS: " + Mathf.RoundToInt(1 / Time.deltaTime));
-            var targetedBlock = GameManager.Instance.localPlayer.TargetedBlock(20,out var frontGlobalBlockPos);
+            var targetedBlock = player.TargetedBlock(20,out var frontGlobalBlockPos);
             if (targetedBlock != null)
             {
                 var blockPos = targetedBlock.section.dataRef.GetGlobalBlockCoords(targetedBlock.position);

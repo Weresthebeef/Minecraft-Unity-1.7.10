@@ -60,14 +60,17 @@ public class ChunkRenderer : MonoBehaviour
         mesh.SetTriangles(meshData.transparentMesh.triangles.Select(val => val + (meshData.vertices.Count-meshData.transparentMesh.vertices.Count)).ToList(), 1);
         meshData.uv.AddRange(meshData.transparentMesh.uv);
         mesh.SetUVs(0, meshData.uv);
+        if (meshData.atlasRepeat != null)
+        {
+            var repeatData = new List<Vector4>(meshData.atlasRepeat);
+            for (var index = repeatData.Count; index < meshData.vertices.Count; index++)
+            {
+                repeatData.Add(Vector4.zero);
+            }
+            mesh.SetUVs(3, repeatData);
+        }
         mesh.RecalculateNormals();
         mesh.Optimize();
-    }
-
-    public async void UpdateChunkAsync()
-    {
-        var data = await World.Instance.CreateMeshDataAsync(new List<ChunkData> {ChunkData});
-        RenderMesh(data.Values.First());
     }
 
     public void UpdateChunk(MeshData meshData)

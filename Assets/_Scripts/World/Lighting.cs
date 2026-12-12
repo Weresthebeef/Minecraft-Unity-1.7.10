@@ -49,7 +49,7 @@ public static class Lighting
         data.chunkToUpdateAfterLighting = data.chunkToUpdateAfterLighting.Distinct().ToList();
         foreach (var chunk in data.chunkToUpdateAfterLighting)
         {
-            World.Instance.AddChunkToUpdate(chunk, true);
+            data.worldRef.AddChunkToUpdate(chunk, true);
         }
         data.chunkToUpdateAfterLighting.Clear();
     }
@@ -208,9 +208,17 @@ public static class Lighting
 
     public static void RemoveBlockLight(ChunkData data, Block block, byte oldLightValue)
     {
+        if (oldLightValue == 0) return;
+
         foreach (var neighbor in block.GetNeighbors())
         {
             var neighbourLightValue = neighbor.GetBlockLight();
+            if (neighbor.BlockData.lightEmission > 0)
+            {
+                data.blockLightUpdateQueue.Enqueue(new BlockLightNode(neighbor, 0));
+                continue;
+            }
+
             if (neighbourLightValue != 0 && neighbourLightValue < oldLightValue)
             {
                 neighbor.SetBlockLight(0);
@@ -226,6 +234,12 @@ public static class Lighting
     public static void PlaceBlockLight(ChunkData data, Block block, byte lightValue)
     {
         var currentLight = block.GetBlockLight();
+        if (block.BlockData.lightEmission > currentLight)
+        {
+            currentLight = block.BlockData.lightEmission;
+            block.SetBlockLight(currentLight);
+            CheckForEdgeUpdate(block, data);
+        }
         foreach (var neighbor in block.GetNeighbors().Where(b => b.type != BlockType.Nothing))
         {
             if (neighbor.BlockData.opacity < 15 && neighbor.GetBlockLight() < currentLight-1)
@@ -240,13 +254,14 @@ public static class Lighting
 
     public static void CheckForEdgeUpdate(Block block, ChunkData data)
     {
-        if (block.chunkData != data)
+        var owner = block.chunkData;
+        if (owner != data)
         {
-            data.chunkToUpdateAfterLighting.Add(block.chunkData.renderer);
+            data.chunkToUpdateAfterLighting.Add(owner.renderer);
         }
-        else if (data.IsOnEdge(block.globalWorldPosition))
+        if (owner.IsOnEdge(block.globalWorldPosition))
         {
-            var chunks = data.GetNeighbourChunk(block.globalWorldPosition);
+            var chunks = owner.GetNeighbourChunk(block.globalWorldPosition);
             foreach (var chunk in chunks)
             {
                 if (chunk != null && chunk.renderer != null)

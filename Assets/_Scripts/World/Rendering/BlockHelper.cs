@@ -78,6 +78,10 @@ public static class BlockHelper
 
     public static MeshData GetFaceDataIn(Direction dir, Vector3Int pos, MeshData meshData, Block block, BlockTypeData blockTypeData, ChunkData chunk)
     {
+        if (chunk != null && !blockTypeData.isTransparent && block.blockShape != BlockShapes.FullBlock)
+        {
+            (meshData.nonCubeFaces ??= new System.Collections.Generic.HashSet<int>()).Add(meshData.vertices.Count);
+        }
         block.blockShape.GetShape().SetFaceVertices(dir,pos,meshData);
         if (chunk != null)
         {

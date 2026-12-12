@@ -16,7 +16,7 @@ public class WorldNetworkManager : MonoBehaviour
         {
             SteamClient.Init(480);
         }
-        catch (Exception e)
+        catch (Exception)
         {
             Debug.LogWarning("Steam failed to initialize");
         }

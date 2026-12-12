@@ -1,6 +1,5 @@
 ﻿using Mirror;
 using Mirror.FizzySteam;
-using Newtonsoft.Json;
 using Steamworks;
 using Steamworks.Data;
 using UnityEngine;
@@ -30,7 +29,8 @@ public class MenuManager : MonoBehaviour
             return;
         }
 
-        WorldSettingsManager.Instance.seedOffset = JsonConvert.DeserializeObject<Vector3Int>(lobby.GetData("seed"));
+        var seed = JsonUtility.FromJson<LobbySeed>(lobby.GetData("seed"));
+        WorldSettingsManager.Instance.seedOffset = new Vector3Int(seed.x, seed.y, seed.z);
 
         if(NetworkManager.singleton.transport is FizzyFacepunch)
         {
@@ -58,4 +58,12 @@ public class MenuManager : MonoBehaviour
             Menu.CloseCurrentMenu();
         }
     }
+}
+
+[System.Serializable]
+internal struct LobbySeed
+{
+    public int x;
+    public int y;
+    public int z;
 }

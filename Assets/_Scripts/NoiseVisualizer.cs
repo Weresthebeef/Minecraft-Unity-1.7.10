@@ -29,10 +29,6 @@ public class NoiseVisualizer : MonoBehaviour
             for (var y = 0; y < resolution; y++)
             {
                 var value = MyNoise.OctavePerlin(x, y, settings);
-                if (value > 0.9f)
-                {
-                    var g = 0;
-                }
                 var color = new Color(value, value, value);
                 pixs[y * resolution + x] = color;
             }

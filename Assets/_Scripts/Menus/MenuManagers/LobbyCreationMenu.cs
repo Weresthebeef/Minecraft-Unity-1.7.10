@@ -26,7 +26,7 @@ public class LobbyCreationMenu : MonoBehaviour
         lobbyName = lobbyNameInput.text;
     }
     
-    public async void OnCreateButtonClicked()
+    public void OnCreateButtonClicked()
     {
         worldListMenu.Open();
         worldListMenu.GetComponent<WorldListMenuManager>().GetWorlds();

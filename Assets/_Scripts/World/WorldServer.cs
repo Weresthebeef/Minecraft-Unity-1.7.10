@@ -29,13 +29,23 @@ public class WorldServer : NetworkBehaviour
 
     public void SetBlockMessageHandler(NetworkConnectionToClient conn, SetBlockMessage message)
     {
-        RpcSetBlock(message.position, message.blockType);
+        if (message.blockType == BlockType.Air || message.blockType == BlockType.Nothing ||
+            PlayerInventory.IsTool(message.blockType)) return;
+
+        ApplyBlockChange(message.position, message.blockType);
+    }
+
+    [Server]
+    public void ApplyBlockChange(Vector3Int position, BlockType blockType)
+    {
+        World.Instance.SetBlock(position, blockType);
+        RpcSetBlock(position, blockType);
     }
 
     [ClientRpc]
     public void RpcSetBlock(Vector3Int position, BlockType blockType)
     {
-        World.Instance.SetBlock(position, blockType);
+        if (!isServer) World.Instance.SetBlock(position, blockType);
     }
     public struct SetBlockMessage : NetworkMessage
     {

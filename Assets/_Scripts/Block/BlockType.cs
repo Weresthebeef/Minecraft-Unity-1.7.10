@@ -14,5 +14,7 @@ public enum BlockType
     Water,
     Glass,
     GlowStone,
-    WoodenSlab
+    WoodenSlab,
+    MiningPick,
+    ChoppingAxe
 }

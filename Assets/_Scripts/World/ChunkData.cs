@@ -170,17 +170,19 @@ public class ChunkData
         });
         
         
-        return meshData;
+        return GreedyTerrainMesh.Merge(meshData);
     }
 
     public void UpdateLight()
     {
         try
         {
-            Lighting.CalculateSkyLightRemove(this);
-            Lighting.CalculateSkyLightExtend(this);
-
-            Lighting.CalculateLight(this);
+            lock (worldRef.chunkUpdateThreadLock)
+            {
+                Lighting.CalculateSkyLightRemove(this);
+                Lighting.CalculateSkyLightExtend(this);
+                Lighting.CalculateLight(this);
+            }
         }
         catch (Exception e)
         {

@@ -27,9 +27,6 @@ public partial class World
         OnValidate();
         IsWorldCreated = false;
 
-        updateThread?.Abort();
-        updateThread = new Thread(UpdateLoop);
-        updateThread.Start();
     }
 
     public async void GenerateWorld(Vector3Int position, Action onGenerateNewChunks = null)

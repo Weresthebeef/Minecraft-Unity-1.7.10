@@ -44,6 +44,8 @@ public class GameManager : MonoBehaviour
     private IEnumerator CheckForChunkLoading()
     {
         yield return null;
+        if (localPlayer == null || world == null) yield break;
+
         if (
             Mathf.Abs(currentChunkCenter.x - localPlayer.transform.position.x) > world.chunkSize / 2 ||
             Mathf.Abs(currentChunkCenter.z - localPlayer.transform.position.z) > world.chunkSize / 2 ||
