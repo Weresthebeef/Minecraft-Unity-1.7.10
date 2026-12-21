@@ -118,8 +118,20 @@ public abstract class BaseEntity : NetworkBehaviour
     {
         if (drawBounds)
         {
-            Gizmos.Draw<CubeDrawer>(Color.white, false, transform.position + (Vector3.up*entityHeight/2),Quaternion.identity, new Vector3(entityWidth * 2, entityHeight, entityWidth * 2));
-            Gizmos.Draw<CubeDrawer>(Color.red, false, transform.position + (Vector3.up*eyeHeight),Quaternion.identity, new Vector3(entityWidth * 2, 0.01f, entityWidth * 2));
+            Gizmos.Draw<CubeDrawer>(
+                Color.white,
+                false,
+                transform.position + (Vector3.up*entityHeight/2),
+                Quaternion.identity,
+                new Vector3(entityWidth * 2, entityHeight, entityWidth * 2)
+            );
+            Gizmos.Draw<CubeDrawer>(
+                Color.red,
+                false,
+                transform.position + (Vector3.up*eyeHeight),
+                Quaternion.identity,
+                new Vector3(entityWidth * 2, 0.01f, entityWidth * 2)
+            );
         }
     }
     
@@ -154,15 +166,18 @@ public abstract class BaseEntity : NetworkBehaviour
         // Calculate movement velocity
         if (isCrouching && !isFlying)
         {
-            velocity = ((direction.forward * vertical) + (direction.right * horizontal)) * (Time.fixedDeltaTime * crouchSpeed);
+            velocity = ((direction.forward * vertical) +
+                (direction.right * horizontal)) * (Time.fixedDeltaTime * crouchSpeed);
         }
         else if (isSprinting)
         {
-            velocity = ((direction.forward * vertical) + (direction.right * horizontal)) * (Time.fixedDeltaTime * (isFlying ? flySprintSpeed : sprintSpeed));
+            velocity = ((direction.forward * vertical) +
+                (direction.right * horizontal)) * (Time.fixedDeltaTime * (isFlying ? flySprintSpeed : sprintSpeed));
         }
         else
         { 
-            velocity = ((direction.forward * vertical) + (direction.right * horizontal)) * (Time.fixedDeltaTime * (isFlying ? flySpeed : walkSpeed));
+            velocity = ((direction.forward * vertical) +
+                (direction.right * horizontal)) * (Time.fixedDeltaTime * (isFlying ? flySpeed : walkSpeed));
         }
         
         // Apply vertical momentum (falling & jumping)
@@ -207,7 +222,8 @@ public abstract class BaseEntity : NetworkBehaviour
         // Check collisions
         if(velocity.z > 0 && front())
         {
-            if (!(isCrouching && isGrounded && CheckDownCollision(velocity.y == 0 ? 0.1f : velocity.y, false, new Vector3(0,0,0.03f)) != 0
+            if (!(isCrouching && isGrounded && CheckDownCollision(velocity.y == 0 ? 0.1f : velocity.y, false,
+                new Vector3(0,0,0.03f)) != 0
                 /*only false if we are on the edge of a block*/ &&
                 transform.position.z%1 > (Mathf.Floor(transform.position.z)+entityWidth-0.02f)%1 &&
                 transform.position.z%1 < (Mathf.Floor(transform.position.z)+entityWidth+0.02f)%1))
@@ -280,10 +296,26 @@ public abstract class BaseEntity : NetworkBehaviour
         var extraMovement = extraMovementNull.Value;
 
         if (
-            world.GetBlock(new Vector3(transform.position.x - entityWidth+extraMovement.x,  transform.position.y-0.11f + downSpeed + extraMovement.y, transform.position.z - entityWidth + extraMovement.z )).BlockData.generateCollider && !left(false) && !back(false) ||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth+extraMovement.x,  transform.position.y-0.11f + downSpeed + extraMovement.y, transform.position.z - entityWidth + extraMovement.z )).BlockData.generateCollider && !right(false) && !back(false) ||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth+extraMovement.x,  transform.position.y-0.11f + downSpeed + extraMovement.y, transform.position.z + entityWidth + extraMovement.z -0.001f)).BlockData.generateCollider && !right(false) && !front(false)||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth+extraMovement.x,  transform.position.y-0.11f + downSpeed + extraMovement.y, transform.position.z + entityWidth + extraMovement.z -0.001f)).BlockData.generateCollider && !left(false) && !front(false)
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth+extraMovement.x,
+                    transform.position.y-0.11f + downSpeed + extraMovement.y,
+                    transform.position.z - entityWidth + extraMovement.z
+                )).BlockData.generateCollider && !left(false) && !back(false) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth+extraMovement.x,
+                    transform.position.y-0.11f + downSpeed + extraMovement.y,
+                    transform.position.z - entityWidth + extraMovement.z
+                )).BlockData.generateCollider && !right(false) && !back(false) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth+extraMovement.x,
+                    transform.position.y-0.11f + downSpeed + extraMovement.y,
+                    transform.position.z + entityWidth + extraMovement.z -0.001f
+                )).BlockData.generateCollider && !right(false) && !front(false)||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth+extraMovement.x,
+                    transform.position.y-0.11f + downSpeed + extraMovement.y,
+                    transform.position.z + entityWidth + extraMovement.z -0.001f
+                )).BlockData.generateCollider && !left(false) && !front(false)
         )
         {
             if(setGrounded)
@@ -305,10 +337,26 @@ public abstract class BaseEntity : NetworkBehaviour
     private float CheckUpCollision(float upSpeed)
     {
         if (
-            world.GetBlock(new Vector3(transform.position.x - entityWidth,  transform.position.y + entityHeight-0.15f + upSpeed, transform.position.z - entityWidth)).BlockData.generateCollider && !left() && !back() ||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth,  transform.position.y + entityHeight-0.15f + upSpeed, transform.position.z - entityWidth)).BlockData.generateCollider && !right() && !back()||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth,  transform.position.y + entityHeight-0.15f + upSpeed, transform.position.z + entityWidth)).BlockData.generateCollider && !right() && !front()||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth,  transform.position.y + entityHeight-0.15f + upSpeed, transform.position.z + entityWidth)).BlockData.generateCollider && !left() && !front()
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth,
+                    transform.position.y + entityHeight-0.15f + upSpeed,
+                    transform.position.z - entityWidth
+                )).BlockData.generateCollider && !left() && !back() ||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth,
+                    transform.position.y + entityHeight-0.15f + upSpeed,
+                    transform.position.z - entityWidth
+                )).BlockData.generateCollider && !right() && !back()||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth,
+                    transform.position.y + entityHeight-0.15f + upSpeed,
+                    transform.position.z + entityWidth
+                )).BlockData.generateCollider && !right() && !front()||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth,
+                    transform.position.y + entityHeight-0.15f + upSpeed,
+                    transform.position.z + entityWidth
+                )).BlockData.generateCollider && !left() && !front()
         )
         {
             verticalMomentum = 0;
@@ -325,17 +373,35 @@ public abstract class BaseEntity : NetworkBehaviour
     {
         if(
             // Two blocks directly in front
-            world.GetBlock(new Vector3(transform.position.x,  transform.position.y, transform.position.z + entityWidth+0.03f)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x,  transform.position.y + 1, transform.position.z + entityWidth+0.03f)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x,  transform.position.y, transform.position.z + entityWidth+
+                0.03f)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x,  transform.position.y + 1, transform.position.z +
+                entityWidth+0.03f)).BlockData.generateCollider ||
             
             // Blocks to the right and left
             extra && (
             !right(false) && (
-            world.GetBlock(new Vector3(transform.position.x + entityWidth,  transform.position.y, transform.position.z + entityWidth+0.03f)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth,  transform.position.y + 1, transform.position.z + entityWidth+0.03f)).BlockData.generateCollider) || 
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth,
+                    transform.position.y,
+                    transform.position.z + entityWidth+0.03f
+                )).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth,
+                    transform.position.y + 1,
+                    transform.position.z + entityWidth+0.03f
+                )).BlockData.generateCollider) || 
             !left(false) && (
-            world.GetBlock(new Vector3(transform.position.x - entityWidth,  transform.position.y, transform.position.z + entityWidth+0.03f)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth,  transform.position.y + 1, transform.position.z + entityWidth+0.03f)).BlockData.generateCollider) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth,
+                    transform.position.y,
+                    transform.position.z + entityWidth+0.03f
+                )).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth,
+                    transform.position.y + 1,
+                    transform.position.z + entityWidth+0.03f
+                )).BlockData.generateCollider) ||
             
             // If we are crouching make sure we don't fall off the edge
             isCrouching && isGrounded && CheckDownCollision(0.1f, false, new Vector3(0,0,0.03f)) != 0 && 
@@ -356,17 +422,35 @@ public abstract class BaseEntity : NetworkBehaviour
     public bool back(bool extra = true)
     {
         if(
-            world.GetBlock(new Vector3(transform.position.x,  transform.position.y, transform.position.z - entityWidth-0.03f)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x,  transform.position.y + 1, transform.position.z - entityWidth-0.03f)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x,  transform.position.y,
+                transform.position.z - entityWidth-0.03f)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x,  transform.position.y + 1,
+                transform.position.z - entityWidth-0.03f)).BlockData.generateCollider ||
             
             // Blocks to the right and left
             extra && (
             !right(false) && (
-            world.GetBlock(new Vector3(transform.position.x + entityWidth,  transform.position.y, transform.position.z - entityWidth-0.03f)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth,  transform.position.y + 1, transform.position.z - entityWidth-0.03f)).BlockData.generateCollider) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth,
+                    transform.position.y,
+                    transform.position.z - entityWidth-0.03f
+                )).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(
+                    transform.position.x + entityWidth,
+                    transform.position.y + 1,
+                    transform.position.z - entityWidth-0.03f
+                )).BlockData.generateCollider) ||
             !left(false) && (
-            world.GetBlock(new Vector3(transform.position.x - entityWidth,  transform.position.y, transform.position.z - entityWidth-0.03f)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth,  transform.position.y + 1, transform.position.z - entityWidth-0.03f)).BlockData.generateCollider) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth,
+                    transform.position.y,
+                    transform.position.z - entityWidth-0.03f
+                )).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth,
+                    transform.position.y + 1,
+                    transform.position.z - entityWidth-0.03f
+                )).BlockData.generateCollider) ||
             
             // If we are crouching make sure we don't fall off the edge
             isCrouching && isGrounded && CheckDownCollision(0.1f, false, new Vector3(0,0,-0.03f)) != 0 && 
@@ -386,17 +470,35 @@ public abstract class BaseEntity : NetworkBehaviour
     public bool right(bool extra = true)
     {
         if(
-            world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y, transform.position.z)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y + 1, transform.position.z)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y,
+                transform.position.z)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y + 1,
+                transform.position.z)).BlockData.generateCollider ||
             
             // Blocks to the front and back
             extra && (
                 !front(false) && (
-                    world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y, transform.position.z + entityWidth)).BlockData.generateCollider ||
-                    world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y + 1, transform.position.z + entityWidth)).BlockData.generateCollider) ||
+                    world.GetBlock(new Vector3(
+                            transform.position.x + entityWidth+0.03f,
+                            transform.position.y,
+                            transform.position.z + entityWidth
+                        )).BlockData.generateCollider ||
+                    world.GetBlock(new Vector3(
+                            transform.position.x + entityWidth+0.03f,
+                            transform.position.y + 1,
+                            transform.position.z + entityWidth
+                        )).BlockData.generateCollider) ||
                 !back(false) && (
-                    world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y, transform.position.z - entityWidth)).BlockData.generateCollider ||
-                    world.GetBlock(new Vector3(transform.position.x + entityWidth+0.03f,  transform.position.y + 1, transform.position.z - entityWidth)).BlockData.generateCollider) ||
+                    world.GetBlock(new Vector3(
+                            transform.position.x + entityWidth+0.03f,
+                            transform.position.y,
+                            transform.position.z - entityWidth
+                        )).BlockData.generateCollider ||
+                    world.GetBlock(new Vector3(
+                            transform.position.x + entityWidth+0.03f,
+                            transform.position.y + 1,
+                            transform.position.z - entityWidth
+                        )).BlockData.generateCollider) ||
                 
                 // If we are crouching make sure we don't fall off the edge
                 isCrouching && isGrounded && CheckDownCollision(0.1f, false, new Vector3(0.03f,0,0)) != 0 && 
@@ -417,17 +519,35 @@ public abstract class BaseEntity : NetworkBehaviour
     {
 
         if(
-            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y, transform.position.z)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y + 1, transform.position.z)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y,
+                transform.position.z)).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y + 1,
+                transform.position.z)).BlockData.generateCollider ||
             
             // Blocks to the front and back
             extra && (
             !front(false) && (
-            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y, transform.position.z + entityWidth)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y + 1, transform.position.z + entityWidth)).BlockData.generateCollider) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth-0.03f,
+                    transform.position.y,
+                    transform.position.z + entityWidth
+                )).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth-0.03f,
+                    transform.position.y + 1,
+                    transform.position.z + entityWidth
+                )).BlockData.generateCollider) ||
             !back(false) && (
-            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y, transform.position.z - entityWidth)).BlockData.generateCollider ||
-            world.GetBlock(new Vector3(transform.position.x - entityWidth-0.03f,  transform.position.y + 1, transform.position.z - entityWidth)).BlockData.generateCollider) ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth-0.03f,
+                    transform.position.y,
+                    transform.position.z - entityWidth
+                )).BlockData.generateCollider ||
+            world.GetBlock(new Vector3(
+                    transform.position.x - entityWidth-0.03f,
+                    transform.position.y + 1,
+                    transform.position.z - entityWidth
+                )).BlockData.generateCollider) ||
             
             // If we are crouching make sure we don't fall off the edge
             isCrouching && isGrounded && CheckDownCollision(0.1f, false, new Vector3(-0.03f, 0, 0)) != 0 &&
